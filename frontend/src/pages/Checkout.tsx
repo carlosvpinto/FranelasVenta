@@ -12,7 +12,7 @@ const ESTADOS_VENEZUELA =[
 ];
 
 export const Checkout = () => {
-  const { cart, clearCart } = useCart(); 
+  const { cart } = useCart();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(false);

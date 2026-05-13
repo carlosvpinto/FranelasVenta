@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Ruler, Info, Box, Settings } from 'lucide-react';
+import { Ruler } from 'lucide-react';
 
 const MACHINES = [
   { 

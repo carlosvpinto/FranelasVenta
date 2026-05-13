@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import type { MouseEvent } from 'react';
 import { 
-  ArrowLeft, ShoppingBag, Upload, CheckCircle, 
-  RotateCcw, Maximize2, Palette, Image as ImageIcon,
+  ArrowLeft,  Upload, CheckCircle, 
+  RotateCcw, Palette, Image as ImageIcon,
   Plus, Minus, ShirtIcon
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
