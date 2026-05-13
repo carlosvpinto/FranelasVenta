@@ -52,7 +52,8 @@ export const Checkout = () => {
     };
 
     try {
-      const res = await fetch('http://localhost:5000/api/pagos/procesar-checkout', {
+      //const res = await fetch('http://localhost:5000/api/pagos/procesar-checkout', {
+      const res = await fetch('https://franelas-backend.onrender.com/api/pagos/procesar-checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
