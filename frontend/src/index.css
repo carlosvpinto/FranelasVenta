@@ -1,0 +1,57 @@
+/* 1. IMPORTACIÓN DE FUENTES */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600&display=swap');
+
+/* 2. IMPORTACIÓN DE TAILWIND V4 */
+@import "tailwindcss";
+
+/* 3. CONFIGURACIÓN DEL TEMA (Variables v4) */
+@theme {
+  --font-headline: "Plus Jakarta Sans", sans-serif;
+  --font-body: "Inter", sans-serif;
+
+  --color-surface: #f6f6f8;
+  --color-surface-container: #e7e8ea;
+  --color-surface-container-low: #f0f1f3;
+  --color-surface-container-high: #e1e2e5;
+  --color-surface-container-highest: #dbdde0;
+  
+  --color-on-surface: #2d2f31;
+  --color-on-surface-variant: #5a5c5d;
+  
+  --color-primary: #0049e6;
+  --color-primary-container: #829bff;
+  --color-on-primary: #f2f1ff;
+}
+
+/* 4. ESTILOS BASE */
+@layer base {
+  body {
+    @apply bg-surface text-on-surface font-body antialiased;
+  }
+}
+
+/* 5. UTILIDADES PERSONALIZADAS (Gradientes y 3D) */
+@layer utilities {
+  /* Gradiente especial para botones */
+  .bg-atelier-gradient {
+    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-container) 100%);
+  }
+
+  /* Utilidades para el Taller 3D y Personalizador */
+  .perspective-2000 {
+    perspective: 2000px;
+  }
+  
+  .preserve-3d {
+    transform-style: preserve-3d;
+  }
+
+  .animate-spin-slow {
+    animation: spin 8s linear infinite;
+  }
+
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+}

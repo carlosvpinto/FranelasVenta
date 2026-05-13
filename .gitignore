@@ -1,0 +1,8 @@
+# Secretos y variables de entorno
+.env
+firebase-key.json
+backend/firebase-key.json
+
+# Dependencias (para que no suba miles de archivos pesados)
+node_modules/
+dist/git add .gitignore

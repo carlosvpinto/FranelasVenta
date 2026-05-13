@@ -1,0 +1,31 @@
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import path from 'path';
+import paymentRoutes from './routes/payment.routes.js';
+import { fileURLToPath } from 'url'; // <--- Necesario para __dirname
+
+// --- CONFIGURACIÓN PARA ES MODULES ---
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+// -------------------------------------
+
+const app = express();
+const PORT = 5000;
+
+app.use(cors());
+app.use(express.json());
+
+// Agregas la ruta de pagos
+app.use('/api/pagos', paymentRoutes); 
+
+// Servir la carpeta de subidas de forma estática
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+app.get('/', (req, res) => {
+  res.send('API de Tienda de Franelas funcionando perfectamente 🚀');
+});
+
+app.listen(PORT, () => {
+  console.log(`Servidor corriendo en http://localhost:${PORT}`);
+});
