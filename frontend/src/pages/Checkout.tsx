@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react'; // 🔥 1. Agregamos useEffect
 import { useCart } from '../context/CartContext';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, CheckCircle, Copy } from 'lucide-react';
@@ -12,12 +12,12 @@ const ESTADOS_VENEZUELA =[
 ];
 
 export const Checkout = () => {
-  const { cart } = useCart();
+  const { cart } = useCart(); 
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(false);
   const [mensaje, setMensaje] = useState<{ texto: string; tipo: 'exito' | 'error' } | null>(null);
-  const [copiedField, setCopiedField] = useState<string | null>(null); // Estado para el check de copiado
+  const [copiedField, setCopiedField] = useState<string | null>(null);
 
   const [envio, setEnvio] = useState({ nombre: '', email: '', telefono: '', direccion: '', estado: '', ciudad: '' });
   const [pago, setPago] = useState({ telefonoPago: '', referencia: '', fecha: '' });
@@ -28,17 +28,42 @@ export const Checkout = () => {
 
   const today = new Date().toISOString().split('T')[0];
 
-  // 🔥 FUNCIÓN PARA COPIAR AL PORTAPAPELES
+  // 🔥 2. MAGIA DE UX: Leer datos guardados al abrir la página
+  useEffect(() => {
+    const datosGuardados = localStorage.getItem('datosClienteAtelier');
+    if (datosGuardados) {
+      // Si hay datos, los convierte de texto a objeto y llena el formulario automático
+      setEnvio(JSON.parse(datosGuardados));
+    }
+  },[]);
+
   const handleCopy = (text: string, field: string) => {
     navigator.clipboard.writeText(text);
     setCopiedField(field);
-    setTimeout(() => setCopiedField(null), 2000); // Vuelve al ícono normal después de 2 seg
+    setTimeout(() => setCopiedField(null), 2000);
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let value = e.target.value.replace(/\D/g, ''); 
+    if (value.length > 8) value = value.slice(0, 8); 
+
+    let formatted = value;
+    if (value.length > 2 && value.length <= 4) {
+      formatted = `${value.slice(0, 2)}/${value.slice(2)}`;
+    } else if (value.length > 4) {
+      formatted = `${value.slice(0, 2)}/${value.slice(2, 4)}/${value.slice(4)}`;
+    }
+    setPago({ ...pago, fecha: formatted });
+  };
+
+ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
     setMensaje(null);
+
+    // 🔥 MAGIA DE UX CORREGIDA: Guardamos los datos de envío de inmediato.
+    // Así, si el banco rechaza el pago, el cliente no pierde lo que escribió.
+    localStorage.setItem('datosClienteAtelier', JSON.stringify(envio));
 
     const payload = {
       envio,
@@ -46,14 +71,13 @@ export const Checkout = () => {
         amount: totalVES, 
         customerPhoneNumber: pago.telefonoPago,
         refNumber: pago.referencia,
-        transactionDate: pago.fecha // El input date envía YYYY-MM-DD, ¡Perfecto para el banco!
+        transactionDate: pago.fecha 
       },
       productos: cart 
     };
 
     try {
-      //const res = await fetch('http://localhost:5000/api/pagos/procesar-checkout', {
-      const res = await fetch('https://franelas-backend.onrender.com/api/pagos/procesar-checkout', {
+      const res = await fetch('http://localhost:5000/api/pagos/procesar-checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -101,14 +125,13 @@ export const Checkout = () => {
       </nav>
 
       <div className="container mx-auto px-4 py-10 max-w-6xl">
-        
         <div className="flex flex-col lg:flex-row gap-8">
           
-          {/* LADO IZQUIERDO: FORMULARIOS */}
           <div className="w-full lg:w-3/5 bg-white p-8 rounded-[2rem] shadow-sm border border-slate-100">
             <form onSubmit={handleSubmit}>
               
-              {/* === SECCIÓN ENVÍO === */}
+              <h2 className="text-lg font-black uppercase tracking-widest mb-4 border-b border-slate-100 pb-2 text-slate-800">1. Datos de Envío</h2>
+              
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Nombre Completo</label>
@@ -130,8 +153,6 @@ export const Checkout = () => {
                   <input required className="w-full border border-slate-200 bg-slate-50 rounded-xl p-3 focus:ring-2 focus:ring-blue-600 outline-none transition" 
                     value={envio.direccion} onChange={(e) => setEnvio({...envio, direccion: e.target.value})} />
                 </div>
-                
-                {/* ESTADOS Y CIUDADES */}
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Estado</label>
                   <select required className="w-full border border-slate-200 bg-slate-50 rounded-xl p-3 focus:ring-2 focus:ring-blue-600 outline-none transition appearance-none" 
@@ -149,30 +170,24 @@ export const Checkout = () => {
                 </div>
               </div>
 
-              {/* === SECCIÓN PAGO MÓVIL (DISEÑO RECREADO) === */}
+              <h2 className="text-lg font-black uppercase tracking-widest mb-4 border-b border-slate-100 pb-2 text-slate-800">2. Pago Móvil (Mercantil)</h2>
+              
               <div className="bg-[#F4F9FF] p-6 rounded-[2rem] mb-8 border border-blue-100 flex flex-col md:flex-row gap-6">
-                
-                {/* Datos para copiar */}
                 <div className="flex-1 flex flex-col gap-3">
                   <p className="text-[10px] font-black text-blue-500 uppercase tracking-widest mb-1">Datos Receptores</p>
                   
-                  {/* Banco */}
                   <div className="flex justify-between items-center bg-white border border-blue-100 p-3 rounded-xl shadow-sm">
                     <span className="font-bold text-blue-900 text-sm">Banco: 0105</span>
                     <button type="button" onClick={() => handleCopy('0105', 'banco')} className="text-blue-400 hover:text-blue-600 transition">
                       {copiedField === 'banco' ? <CheckCircle size={16} className="text-green-500"/> : <Copy size={16} />}
                     </button>
                   </div>
-                  
-                  {/* Teléfono */}
                   <div className="flex justify-between items-center bg-white border border-blue-100 p-3 rounded-xl shadow-sm">
                     <span className="font-bold text-blue-900 text-sm">Tel: 04243454032</span>
                     <button type="button" onClick={() => handleCopy('04243454032', 'tel')} className="text-blue-400 hover:text-blue-600 transition">
                       {copiedField === 'tel' ? <CheckCircle size={16} className="text-green-500"/> : <Copy size={16} />}
                     </button>
                   </div>
-                  
-                  {/* RIF */}
                   <div className="flex justify-between items-center bg-white border border-blue-100 p-3 rounded-xl shadow-sm">
                     <span className="font-bold text-blue-900 text-sm">RIF: J-123456789</span>
                     <button type="button" onClick={() => handleCopy('J123456789', 'rif')} className="text-blue-400 hover:text-blue-600 transition">
@@ -181,7 +196,6 @@ export const Checkout = () => {
                   </div>
                 </div>
 
-                {/* Monto a transferir */}
                 <div className="bg-white p-6 rounded-[1.5rem] shadow-sm border border-blue-100 flex flex-col items-center justify-center min-w-[200px]">
                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Monto a Transferir</p>
                   <p className="text-3xl font-black text-[#00A650] mb-4">{totalVES} VES</p>
@@ -194,10 +208,8 @@ export const Checkout = () => {
                     {copiedField === 'monto' ? 'Copiado' : 'Copiar Monto'}
                   </button>
                 </div>
-
               </div>
 
-              {/* === CAMPOS PARA REPORTAR EL PAGO === */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Tu Teléfono (Origen)</label>
@@ -209,17 +221,15 @@ export const Checkout = () => {
                   <input placeholder="Últimos 6 números" required className="w-full border border-slate-200 bg-slate-50 rounded-xl p-3 focus:ring-2 focus:ring-blue-600 outline-none" 
                     value={pago.referencia} onChange={(e) => setPago({...pago, referencia: e.target.value})} />
                 </div>
-                
-                {/* 🔥 SELECTOR NATIVO DE FECHA RESTAURADO 🔥 */}
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Fecha</label>
                   <input 
-                    type="date" 
-                    max={today} 
+                    type="text" 
+                    placeholder="DD/MM/YYYY" 
                     required 
-                    className="w-full border border-slate-200 bg-slate-50 rounded-xl p-3 focus:ring-2 focus:ring-blue-600 outline-none text-slate-600 uppercase" 
+                    className="w-full border border-slate-200 bg-slate-50 rounded-xl p-3 focus:ring-2 focus:ring-blue-600 outline-none text-slate-600" 
                     value={pago.fecha} 
-                    onChange={(e) => setPago({...pago, fecha: e.target.value})} 
+                    onChange={handleDateChange} 
                   />
                 </div>
               </div>
@@ -238,7 +248,6 @@ export const Checkout = () => {
             </form>
           </div>
 
-          {/* === LADO DERECHO: RESUMEN === */}
           <div className="w-full lg:w-2/5">
             <div className="bg-white p-8 rounded-[2rem] shadow-sm border border-slate-100 sticky top-24">
               <h3 className="text-lg font-black uppercase tracking-widest mb-6 text-slate-800">Resumen de tu Arte</h3>

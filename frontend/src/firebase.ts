@@ -1,6 +1,7 @@
 // frontend/src/firebase.ts
 import { initializeApp } from "firebase/app";
 import { getAnalytics } from "firebase/analytics";
+import { getFirestore } from "firebase/firestore"; // 🔥 IMPORTAMOS FIRESTORE
 
 const firebaseConfig = {
   apiKey: "AIzaSyDTftCfHW4Q1NJFrIeA0As7w2bRD_ji7HA",
@@ -15,3 +16,4 @@ const firebaseConfig = {
 // Initialize Firebase
 export const app = initializeApp(firebaseConfig);
 export const analytics = getAnalytics(app);
+export const db = getFirestore(app); // 🔥 EXPORTAMOS LA BASE DE DATOS PARA USARLA EN LA PÁGINA

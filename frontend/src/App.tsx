@@ -10,6 +10,7 @@ import Workshop from './pages/Workshop'; // Página del taller 3D
 import { CartProvider } from './context/CartContext';
 import CartSidebar from './components/CartSidebar';
 import { Checkout } from './pages/Checkout';
+import { AdminDashboard } from './pages/AdminDashboard';
 
 // Agrupamos las secciones de la página de inicio (Landing Page)
 const Home = () => (
@@ -42,10 +43,13 @@ export default function App() {
 
               {/* Ruta: Visualización del Taller 3D (4x9m) */}
               <Route path="/workshop" element={<Workshop />} />
+              {/* Ruta Privada: Panel de Control del Dueño */}
+              <Route path="/admin" element={<AdminDashboard />} />
             </Routes>
           </main>
           
           <Checkout />
+          
           <Footer />
         </div>
       </BrowserRouter>

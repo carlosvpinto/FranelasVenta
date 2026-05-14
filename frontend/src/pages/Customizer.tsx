@@ -1,57 +1,113 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from 'framer-motion';
-import type { MouseEvent } from 'react';
-import { 
-  ArrowLeft,  Upload, CheckCircle, 
-  RotateCcw, Palette, Image as ImageIcon,
-  Plus, Minus, ShirtIcon
-} from 'lucide-react';
+import { ArrowLeft, ShoppingBag, Upload, CheckCircle, RotateCcw, Palette, Image as ImageIcon, Plus, Minus, ShirtIcon } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 
-// --- CONFIGURACIÓN ---
-const DESIGN_BANK = [
+// 🔥 IMPORTAMOS FIREBASE
+import { db } from '../firebase';
+import { doc, getDoc } from 'firebase/firestore';
+
+const DESIGN_BANK =[
   { id: 'd1', name: 'Cyber Skull', url: 'https://cdn-icons-png.flaticon.com/512/6298/6298380.png' },
   { id: 'd2', name: 'Retro Sun', url: 'https://cdn-icons-png.flaticon.com/512/2544/2544133.png' },
   { id: 'd3', name: 'Minimal Leaf', url: 'https://cdn-icons-png.flaticon.com/512/2764/2764434.png' },
   { id: 'd4', name: 'Space Cat', url: 'https://cdn-icons-png.flaticon.com/512/3295/3295484.png' },
 ];
 
-const MODELS = [
-  { id: 'short', label: 'Manga Corta', img: '/white-shirt.png' },
-  { id: 'long', label: 'Manga Larga', img: '/white-long.png' }, // Asegúrate de tener estas imágenes
-  { id: 'crop', label: 'Crop Top', img: '/white-crop.png' },
-];
-
-const SIZES = ['S', 'M', 'L', 'XL'];
-
-const COLORS = [
-  { name: 'white', hex: '#FFFFFF', label: 'Blanco' },
-  { name: 'black', hex: '#1A1A1A', label: 'Negro' },
-  { name: 'navy', hex: '#1B2E4B', label: 'Azul' },
-  { name: 'crimson', hex: '#8B0000', label: 'Rojo' },
-];
-
 export default function Customizer() {
   const { addToCart } = useCart();
   
-  // ESTADOS
-  const [shirtModel, setShirtModel] = useState('short');
-  const [shirtColor, setShirtColor] = useState('white');
-  const [size, setSize] = useState('M');
+  // ==========================================
+  // 1. ESTADOS DINÁMICOS (Traídos de Firebase)
+  // ==========================================
+  const [models, setModels] = useState<any[]>([]);
+  const [colors, setColors] = useState<any[]>([]);
+  const [sizes, setSizes] = useState<string[]>([]);
+  const [basePrice, setBasePrice] = useState<number>(0);
+  const [loadingData, setLoadingData] = useState(true); // Pantalla de carga
+
+  // Estados de selección del usuario
+  const [shirtModel, setShirtModel] = useState('');
+  const [shirtColor, setShirtColor] = useState('');
+  const [size, setSize] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [logo, setLogo] = useState<string | null>(null);
+  
   const [rotation, setRotation] = useState(0);
   const [isAdded, setIsAdded] = useState(false);
   const [activeTab, setActiveTab] = useState<'model' | 'colors' | 'gallery' | 'upload'>('model');
 
+// ==========================================
+  // 2. EFECTO: CARGAR DATOS DESDE FIRESTORE
+  // ==========================================
+  useEffect(() => {
+    const fetchConfig = async () => {
+      try {
+        const docRef = doc(db, 'tienda', 'configuracion');
+        const docSnap = await getDoc(docRef);
+
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          
+          // 🔥 PROTECCIÓN: Verificamos que realmente sean Arreglos (Arrays)
+          const modelosFirebase = Array.isArray(data.modelos) ? data.modelos : [];
+          const coloresFirebase = Array.isArray(data.colores) ? data.colores : [];
+          
+          const activeModels = modelosFirebase.filter((m: any) => m.disponible);
+          const activeColors = coloresFirebase.filter((c: any) => c.disponible);
+          
+          // Si Firebase tiene los datos bien escritos, los usamos
+          if (activeModels.length > 0 && activeColors.length > 0) {
+            setModels(activeModels);
+            setColors(activeColors);
+            setSizes(Array.isArray(data.tallas) ? data.tallas : ['S', 'M', 'L', 'XL']);
+            setBasePrice(Number(data.precioBase) || 29.99);
+
+            setShirtModel(activeModels[0].id);
+            setShirtColor(activeColors[0].name);
+            if(data.tallas && data.tallas.length > 0) setSize(data.tallas[0]);
+          } else {
+            throw new Error("Los datos en Firebase no son Arreglos válidos o están vacíos.");
+          }
+
+        } else {
+          throw new Error("No existe el documento en Firebase.");
+        }
+      } catch (error) {
+        console.warn(error, "Usando datos por defecto.");
+        
+        // 🔥 DATOS DE RESPALDO (Si Firebase falla o está mal escrito, la tienda sigue funcionando)
+        setModels([
+          { id: 'short', label: 'Manga Corta', img: '/white-shirt.png', disponible: true }, 
+          { id: 'long', label: 'Manga Larga', img: '/white-long.png', disponible: true }, 
+          { id: 'crop', label: 'Crop Top', img: '/white-crop.png', disponible: true }
+        ]);
+        setColors([
+          { name: 'white', hex: '#FFFFFF', label: 'Blanco', disponible: true }, 
+          { name: 'black', hex: '#1A1A1A', label: 'Negro', disponible: true }, 
+          { name: 'navy', hex: '#1B2E4B', label: 'Azul', disponible: true }, 
+          { name: 'crimson', hex: '#8B0000', label: 'Rojo', disponible: true }
+        ]);
+        setSizes(['S', 'M', 'L', 'XL']);
+        setBasePrice(29.99);
+        
+        setShirtModel('short');
+        setShirtColor('white');
+        setSize('M');
+      } finally {
+        setLoadingData(false);
+      }
+    };
+
+    fetchConfig();
+  }, []);
+
   // 3D Tilt Effect
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
-
   const mouseXSpring = useSpring(mouseX, { stiffness: 300, damping: 30 });
   const mouseYSpring = useSpring(mouseY, { stiffness: 300, damping: 30 });
-
   const rotateX = useTransform(mouseYSpring, [-0.5, 0.5], ["15deg", "-15deg"]);
   const tiltY = useTransform(mouseXSpring, [-0.5, 0.5], ["-15deg", "15deg"]);
 
@@ -84,7 +140,7 @@ export default function Customizer() {
         id: Date.now().toString(),
         shirtColor,
         logo,
-        price: 29.99,
+        price: basePrice, // 🔥 USAMOS EL PRECIO DE FIREBASE
         quantity: quantity,
         size,
         model: shirtModel
@@ -94,8 +150,20 @@ export default function Customizer() {
     setTimeout(() => setIsAdded(false), 2000);
   };
 
-  // Obtener la imagen base según el modelo
-  const currentModelImg = MODELS.find(m => m.id === shirtModel)?.img || '/white-shirt.png';
+  // Obtener la imagen base según el modelo cargado
+  const currentModelImg = models.find(m => m.id === shirtModel)?.img || '/white-shirt.png';
+
+  // ==========================================
+  // PANTALLA DE CARGA INICIAL
+  // ==========================================
+  if (loadingData) {
+    return (
+      <div className="min-h-screen bg-[#F8F9FA] flex flex-col justify-center items-center">
+        <div className="w-16 h-16 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mb-4"></div>
+        <p className="text-slate-500 font-bold tracking-widest uppercase text-sm">Cargando inventario...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F8F9FA] font-sans text-slate-900">
@@ -109,7 +177,6 @@ export default function Customizer() {
             ATELIER STUDIO PRO
           </div>
           <div className="flex items-center gap-2 text-blue-600 font-bold cursor-pointer" onClick={() => {}}>
-            {/* The navbar will also handle global cart visibility */}
           </div>
         </div>
       </nav>
@@ -122,7 +189,6 @@ export default function Customizer() {
             className="relative bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden h-[500px] lg:h-[700px] flex justify-center items-center cursor-pointer"
             style={{ perspective: '1200px' }}
           >
-            
             <div className="absolute top-6 right-6 flex flex-col gap-2 z-10">
               <button onClick={() => setRotation(prev => prev - 45)} className="p-3 bg-white shadow-md rounded-full hover:bg-slate-50 transition-all text-slate-400"><RotateCcw size={20}/></button>
             </div>
@@ -204,7 +270,7 @@ export default function Customizer() {
               <AnimatePresence mode="wait">
                 {activeTab === 'model' && (
                   <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="grid grid-cols-1 gap-3">
-                    {MODELS.map((m) => (
+                    {models.map((m) => (
                       <button 
                         key={m.id}
                         onClick={() => setShirtModel(m.id)}
@@ -219,7 +285,7 @@ export default function Customizer() {
 
                 {activeTab === 'colors' && (
                   <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="grid grid-cols-4 gap-4">
-                    {COLORS.map((c) => (
+                    {colors.map((c) => (
                       <button key={c.name} onClick={() => setShirtColor(c.name)} className="flex flex-col items-center gap-2">
                         <div className={`w-12 h-12 rounded-full border-4 ${shirtColor === c.name ? 'border-blue-600 scale-110 shadow-lg' : 'border-white shadow-sm'}`} style={{ backgroundColor: c.hex }} />
                         <span className="text-[9px] font-bold uppercase text-slate-400">{c.label}</span>
@@ -250,7 +316,7 @@ export default function Customizer() {
               <div>
                 <p className="text-[10px] font-black text-slate-300 uppercase mb-3 tracking-widest">Talla</p>
                 <div className="flex gap-2">
-                  {SIZES.map(s => (
+                  {sizes.map(s => (
                     <button 
                       key={s} 
                       onClick={() => setSize(s)}
@@ -276,7 +342,7 @@ export default function Customizer() {
               <div className="flex justify-between items-end mb-6">
                 <div>
                   <p className="text-[10px] font-bold text-slate-300 uppercase mb-1 tracking-widest">Total Estimado</p>
-                  <p className="text-4xl font-black text-slate-900 leading-none">${(29.99 * quantity).toFixed(2)}</p>
+                  <p className="text-4xl font-black text-slate-900 leading-none">${(basePrice * quantity).toFixed(2)}</p>
                 </div>
               </div>
 
