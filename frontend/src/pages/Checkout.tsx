@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react'; // 🔥 1. Agregamos useEffect
+import React, { useState, useEffect } from 'react';
 import { useCart } from '../context/CartContext';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, CheckCircle, Copy } from 'lucide-react';
+import { ArrowLeft, CheckCircle, Copy, RefreshCw } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const ESTADOS_VENEZUELA =[
@@ -11,8 +11,23 @@ const ESTADOS_VENEZUELA =[
   "Yaracuy", "Zulia"
 ];
 
+// 🔥 NUEVAS FUNCIONES PARA FORMATEAR MONEDA
+const formatVES = (monto: number | string) => {
+  return new Intl.NumberFormat('es-VE', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }).format(Number(monto));
+};
+
+const formatUSD = (monto: number | string) => {
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }).format(Number(monto));
+};
+
 export const Checkout = () => {
-  const { cart } = useCart(); 
+  const { cart, clearCart } = useCart();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(false);
@@ -22,19 +37,43 @@ export const Checkout = () => {
   const [envio, setEnvio] = useState({ nombre: '', email: '', telefono: '', direccion: '', estado: '', ciudad: '' });
   const [pago, setPago] = useState({ telefonoPago: '', referencia: '', fecha: '' });
 
+  const [tasaBcv, setTasaBcv] = useState<number>(0);
+  const [loadingTasa, setLoadingTasa] = useState<boolean>(true);
+
+  // CÁLCULOS DINÁMICOS
   const totalUSD = cart?.reduce((acc: number, item: any) => acc + (item.price * item.quantity), 0) || 0;
-  const TASA_BCV = 36.50; 
-  const totalVES = (totalUSD * TASA_BCV).toFixed(2); 
+  // Este totalVES es el "crudo" (ej: 2189.27) que se enviará al Banco
+  const totalVES = (totalUSD * tasaBcv).toFixed(2); 
 
   const today = new Date().toISOString().split('T')[0];
 
-  // 🔥 2. MAGIA DE UX: Leer datos guardados al abrir la página
   useEffect(() => {
     const datosGuardados = localStorage.getItem('datosClienteAtelier');
     if (datosGuardados) {
-      // Si hay datos, los convierte de texto a objeto y llena el formulario automático
       setEnvio(JSON.parse(datosGuardados));
     }
+
+    const getExchangeRate = async () => {
+      try {
+        const response = await fetch('https://api.dolaraldiavzla.com/api/v1/tipo-cambio', {
+          headers: { 'Authorization': 'Bearer 2x9Qjpxl5F8CoKK6T395KA' }
+        });
+        const data = await response.json();
+        
+        if (data && data.monitors && data.monitors.usd) {
+          setTasaBcv(data.monitors.usd.price);
+        } else {
+          throw new Error("Formato de API incorrecto");
+        }
+      } catch (error) {
+        console.error("Error obteniendo tasa:", error);
+        setTasaBcv(36.50); 
+      } finally {
+        setLoadingTasa(false);
+      }
+    };
+
+    getExchangeRate();
   },[]);
 
   const handleCopy = (text: string, field: string) => {
@@ -56,13 +95,11 @@ export const Checkout = () => {
     setPago({ ...pago, fecha: formatted });
   };
 
- const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
     setMensaje(null);
 
-    // 🔥 MAGIA DE UX CORREGIDA: Guardamos los datos de envío de inmediato.
-    // Así, si el banco rechaza el pago, el cliente no pierde lo que escribió.
     localStorage.setItem('datosClienteAtelier', JSON.stringify(envio));
 
     const payload = {
@@ -86,8 +123,15 @@ export const Checkout = () => {
       const result = await res.json();
 
       if (result.success) {
+        // 1. Mostramos el mensaje verde SIN vaciar el carrito todavía
         setMensaje({ texto: result.message, tipo: 'exito' });
-        setTimeout(() => navigate('/'), 4000); 
+        
+        // 2. Esperamos 4 segundos para que el cliente lea el mensaje...
+        setTimeout(() => {
+          clearCart();    // 3. Vaciamos el carrito en el último segundo
+          navigate('/');  // 4. Lo enviamos al inicio
+        }, 4000); 
+
       } else {
         setMensaje({ texto: result.message, tipo: 'error' });
       }
@@ -198,11 +242,19 @@ export const Checkout = () => {
 
                 <div className="bg-white p-6 rounded-[1.5rem] shadow-sm border border-blue-100 flex flex-col items-center justify-center min-w-[200px]">
                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Monto a Transferir</p>
-                  <p className="text-3xl font-black text-[#00A650] mb-4">{totalVES} VES</p>
+                  {loadingTasa ? (
+                    <RefreshCw className="animate-spin text-[#00A650] mb-4" size={32} />
+                  ) : (
+                    // 🔥 SE APLICA EL FORMATO VENEZOLANO AQUÍ
+                    <p className="text-3xl font-black text-[#00A650] mb-4">{formatVES(totalVES)} VES</p>
+                  )}
+
                   <button 
                     type="button" 
-                    onClick={() => handleCopy(totalVES, 'monto')}
-                    className="flex items-center gap-2 bg-[#E6F6ED] text-[#00A650] px-4 py-2 rounded-lg font-bold text-xs uppercase hover:bg-[#D1EFE0] transition"
+                    disabled={loadingTasa}
+                    // 🔥 COPIAMOS EL FORMATO BONITO (EJ: 2.189,27)
+                    onClick={() => handleCopy(formatVES(totalVES), 'monto')}
+                    className="flex items-center gap-2 bg-[#E6F6ED] text-[#00A650] px-4 py-2 rounded-lg font-bold text-xs uppercase hover:bg-[#D1EFE0] transition disabled:opacity-50"
                   >
                     {copiedField === 'monto' ? <CheckCircle size={14}/> : <Copy size={14} />}
                     {copiedField === 'monto' ? 'Copiado' : 'Copiar Monto'}
@@ -218,11 +270,11 @@ export const Checkout = () => {
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Referencia</label>
-                  <input placeholder="Últimos 6 números" required className="w-full border border-slate-200 bg-slate-50 rounded-xl p-3 focus:ring-2 focus:ring-blue-600 outline-none" 
+                  <input placeholder="Últimos números" required className="w-full border border-slate-200 bg-slate-50 rounded-xl p-3 focus:ring-2 focus:ring-blue-600 outline-none" 
                     value={pago.referencia} onChange={(e) => setPago({...pago, referencia: e.target.value})} />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Fecha</label>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Fecha de Pago</label>
                   <input 
                     type="text" 
                     placeholder="DD/MM/YYYY" 
@@ -234,8 +286,8 @@ export const Checkout = () => {
                 </div>
               </div>
 
-              <button disabled={loading} type="submit" 
-                className={`w-full bg-[#0F172A] text-white font-black uppercase tracking-widest py-4 rounded-xl transition-all shadow-xl flex justify-center items-center gap-2 ${loading ? 'opacity-50' : 'hover:bg-blue-600 hover:-translate-y-1'}`}>
+              <button disabled={loading || loadingTasa} type="submit" 
+                className={`w-full bg-[#0F172A] text-white font-black uppercase tracking-widest py-4 rounded-xl transition-all shadow-xl flex justify-center items-center gap-2 ${(loading || loadingTasa) ? 'opacity-50' : 'hover:bg-blue-600 hover:-translate-y-1'}`}>
                 {loading ? 'Verificando en Mercantil...' : 'Confirmar Orden Segura'}
               </button>
               
@@ -250,7 +302,7 @@ export const Checkout = () => {
 
           <div className="w-full lg:w-2/5">
             <div className="bg-white p-8 rounded-[2rem] shadow-sm border border-slate-100 sticky top-24">
-              <h3 className="text-lg font-black uppercase tracking-widest mb-6 text-slate-800">Resumen de tu Arte</h3>
+              <h3 className="text-lg font-black uppercase tracking-widest mb-6 border-b border-slate-100 pb-2 text-slate-800">Resumen de tu Arte</h3>
               
               <div className="space-y-4 max-h-[300px] overflow-y-auto pr-2 mb-6">
                 {cart.map((item: any, index: number) => (
@@ -263,7 +315,8 @@ export const Checkout = () => {
                       <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Talla {item.size} • Cant: {item.quantity}</p>
                     </div>
                     <div className="text-right">
-                      <p className="font-bold text-slate-900">${(item.price * item.quantity).toFixed(2)}</p>
+                      {/* 🔥 APLICAMOS FORMATO DE USD AQUÍ */}
+                      <p className="font-bold text-slate-900">${formatUSD(item.price * item.quantity)}</p>
                     </div>
                   </div>
                 ))}
@@ -272,15 +325,18 @@ export const Checkout = () => {
               <div className="space-y-3 pt-6 border-t border-slate-100">
                 <div className="flex justify-between items-center text-slate-500 font-medium text-sm">
                   <p>Subtotal (USD)</p>
-                  <p>${totalUSD.toFixed(2)}</p>
+                  <p>${formatUSD(totalUSD)}</p>
                 </div>
                 <div className="flex justify-between items-center text-slate-500 font-medium text-sm">
                   <p>Tasa de Cambio BCV</p>
-                  <p>{TASA_BCV} VES</p>
+                  <p>{loadingTasa ? <span className="animate-pulse">Actualizando...</span> : `${formatVES(tasaBcv)} VES`}</p>
                 </div>
                 <div className="flex justify-between items-center pt-4 mt-2 border-t border-slate-100">
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total a Pagar</p>
-                  <p className="font-black text-2xl text-[#00A650]">{totalVES} VES</p>
+                  <p className="font-black text-2xl text-[#00A650]">
+                    {/* 🔥 SE APLICA EL FORMATO VENEZOLANO AQUÍ */}
+                    {loadingTasa ? <RefreshCw className="animate-spin text-[#00A650] inline" size={24}/> : `${formatVES(totalVES)} VES`}
+                  </p>
                 </div>
               </div>
             </div>

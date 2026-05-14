@@ -1,9 +1,12 @@
-// backend/src/routes/payment.routes.ts
 import { Router } from 'express';
-import { procesarPagoCheckout } from '../controllers/payment.controller.js'; // Importamos el controlador de pagos
+// Agregamos la nueva función "marcarPedidoEnviado" en la importación
+import { procesarPagoCheckout, marcarPedidoEnviado } from '../controllers/payment.controller.js';
 
 const router = Router();
 
 router.post('/procesar-checkout', procesarPagoCheckout);
+
+// 🔥 NUEVA RUTA PARA EL ADMIN 🔥
+router.post('/marcar-enviado', marcarPedidoEnviado);
 
 export default router;

@@ -118,3 +118,56 @@ export const procesarPagoCheckout = async (req: Request, res: Response) => {
         res.status(500).json({ success: false, message: "Error interno procesando la orden." });
     }
 };
+
+// ==========================================
+// 3. MARCAR COMO ENVIADO Y NOTIFICAR
+// ==========================================
+export const marcarPedidoEnviado = async (req: Request, res: Response) => {
+    const { pedidoId, tracking } = req.body;
+
+    try {
+        // 1. Buscamos el pedido en la base de datos
+        const pedidoRef = db.collection('pedidos').doc(pedidoId);
+        const pedidoDoc = await pedidoRef.get();
+
+        if (!pedidoDoc.exists) {
+            res.status(404).json({ success: false, message: "Pedido no encontrado" });
+            return;
+        }
+
+        const pedidoData = pedidoDoc.data();
+        const emailCliente = pedidoData?.cliente?.email;
+        const nombreCliente = pedidoData?.cliente?.nombre;
+
+        // 2. Actualizamos el estado y guardamos el tracking en Firestore
+        await pedidoRef.update({
+            estadoPedido: 'Enviado',
+            trackingNumber: tracking
+        });
+
+        // 3. Preparamos y enviamos el correo al cliente
+        if (emailCliente) {
+            const mailTracking = {
+                from: `"Atelier Studio - Envíos" <${process.env.EMAIL_USER}>`,
+                to: emailCliente,
+                subject: `🚚 Tu pedido #${pedidoId.slice(-6).toUpperCase()} está en camino!`,
+                html: `
+                    <h2>¡Hola ${nombreCliente}!</h2>
+                    <p>¡Buenas noticias! Tu pedido ha sido procesado y entregado a la empresa de encomiendas.</p>
+                    <p><strong>Número de Guía / Tracking:</strong> <span style="font-size: 18px; color: #00A650;">${tracking}</span></p>
+                    <p>Pronto lo recibirás en: <b>${pedidoData?.cliente?.direccion}, ${pedidoData?.cliente?.ciudad}</b>.</p>
+                    <p>¡Gracias por tu compra y esperamos que disfrutes tus franelas!</p>
+                `
+            };
+
+            await transporter.sendMail(mailTracking);
+            console.log(`✅ Correo de tracking enviado a ${emailCliente}`);
+        }
+
+        res.json({ success: true, message: "Pedido enviado y cliente notificado." });
+
+    } catch (error: any) {
+        console.error("❌ Error al marcar como enviado:", error);
+        res.status(500).json({ success: false, message: "Error interno del servidor." });
+    }
+};

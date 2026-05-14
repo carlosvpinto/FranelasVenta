@@ -5,8 +5,9 @@ import { ArrowLeft, ShoppingBag, Upload, CheckCircle, RotateCcw, Palette, Image 
 import { useCart } from '../context/CartContext';
 
 // 🔥 IMPORTAMOS FIREBASE
-import { db } from '../firebase';
+import { db, storage } from '../firebase'; 
 import { doc, getDoc } from 'firebase/firestore';
+import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 
 const DESIGN_BANK =[
   { id: 'd1', name: 'Cyber Skull', url: 'https://cdn-icons-png.flaticon.com/512/6298/6298380.png' },
@@ -33,6 +34,7 @@ export default function Customizer() {
   const [size, setSize] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [logo, setLogo] = useState<string | null>(null);
+  const [uploadingLogo, setUploadingLogo] = useState(false); // 🔥 NUEVO ESTADO
   
   const [rotation, setRotation] = useState(0);
   const [isAdded, setIsAdded] = useState(false);
@@ -124,13 +126,60 @@ export default function Customizer() {
     mouseY.set(0);
   };
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+// 🔥 NUEVA FUNCIÓN PROFESIONAL DE CARGA DE IMÁGENES
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => setLogo(event.target?.result as string);
-      reader.readAsDataURL(file);
+    if (!file) return;
+
+    // 1. Validar Formato (Solo PNG o JPG)
+    const validTypes = ['image/png', 'image/jpeg', 'image/jpg'];
+    if (!validTypes.includes(file.type)) {
+      alert("⚠️ Formato inválido. Por favor, sube solo imágenes en PNG o JPG.");
+      return;
     }
+
+    // 2. Validar Peso Máximo (10 MB máximo)
+    if (file.size > 10 * 1024 * 1024) {
+      alert("⚠️ La imagen es muy pesada. El máximo permitido es 10 MB.");
+      return;
+    }
+
+    setUploadingLogo(true);
+
+    // 3. Validar Resolución (Calidad de la imagen)
+    const img = new Image();
+    img.src = URL.createObjectURL(file);
+    
+    img.onload = async () => {
+      // Exigimos que la imagen tenga al menos 800x800 píxeles para buen estampado
+      if (img.width < 800 || img.height < 800) {
+        alert(`⚠️ Baja resolución (${img.width}x${img.height}). Por favor sube una imagen de al menos 800x800 píxeles para que tu estampado quede con máxima calidad.`);
+        setUploadingLogo(false);
+        return;
+      }
+
+      // 4. Subir a Firebase Storage
+      try {
+        // Le creamos un nombre único para que no se borren si dos clientes suben una foto llamada "logo.png"
+        const fileExtension = file.name.split('.').pop();
+        const uniqueFileName = `disenos_clientes/arte_${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExtension}`;
+        
+        const storageRef = ref(storage, uniqueFileName);
+        
+        // Subiendo...
+        const uploadTask = await uploadBytesResumable(storageRef, file);
+        
+        // Obtenemos el link público oficial de la imagen en alta calidad
+        const downloadURL = await getDownloadURL(uploadTask.ref);
+        
+        setLogo(downloadURL); // Guardamos el Link en lugar del Base64
+      } catch (error) {
+        console.error("Error subiendo a Storage:", error);
+        alert("❌ Error subiendo la imagen. Revisa tu conexión a internet e intenta de nuevo.");
+      } finally {
+        setUploadingLogo(false);
+      }
+    };
   };
 
   const handleAddToCart = () => {
@@ -297,7 +346,17 @@ export default function Customizer() {
                 {activeTab === 'gallery' && (
                   <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="grid grid-cols-3 gap-3">
                     <label className="bg-blue-600 text-white p-4 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:bg-blue-700 transition-all">
-                      <Upload size={20} />
+                      <label className={`text-white p-4 rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all ${uploadingLogo ? 'bg-slate-400' : 'bg-blue-600 hover:bg-blue-700'}`}>
+                          {uploadingLogo ? (
+                            <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                          ) : (
+                            <Upload size={20} />
+                          )}
+                          <span className="text-[8px] font-bold mt-2 uppercase text-center">
+                            {uploadingLogo ? 'Subiendo Alta Calidad...' : 'Subir Arte'}
+                          </span>
+                          <input type="file" className="hidden" accept="image/png, image/jpeg" onChange={handleLogoUpload} disabled={uploadingLogo} />
+                        </label>
                       <span className="text-[8px] font-bold mt-2 uppercase">Subir</span>
                       <input type="file" className="hidden" accept="image/png" onChange={handleLogoUpload} />
                     </label>
